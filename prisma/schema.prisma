@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  SALES
+  CUSTOMER_SERVICE
+}
+
+enum CustomerSource {
+  ONLINE_AD
+  REFERRAL
+  COLD_CALL
+  EXHIBITION
+  WEBSITE
+  OTHER
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+  LOST
+}
+
+enum LeadStatus {
+  NEW
+  ASSIGNED
+  FOLLOWING
+  RETURNED
+  CONVERTED
+}
+
+enum FollowUpType {
+  CALL
+  VISIT
+  EMAIL
+  OTHER
+}
+
+enum OpportunityStage {
+  INITIAL_CONTACT
+  REQUIREMENT_ANALYSIS
+  PROPOSAL
+  NEGOTIATION
+  CLOSED_WON
+  CLOSED_LOST
+}
+
+enum TaskStatus {
+  PENDING
+  COMPLETED
+  OVERDUE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  username      String    @unique
+  password      String
+  name          String
+  email         String?
+  phone         String?
+  role          UserRole  @default(SALES)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  isActive      Boolean   @default(true)
+
+  assignedCustomers Customer[] @relation("CustomerAssignee")
+  createdCustomers  Customer[] @relation("CustomerCreator")
+  assignedLeads     Lead[]     @relation("LeadAssignee")
+  createdLeads      Lead[]     @relation("LeadCreator")
+  createdFollowUps  FollowUp[] @relation("FollowUpCreator")
+  createdOpportunities       Opportunity[]       @relation("OpportunityCreator")
+  assignedOpportunities      Opportunity[]       @relation("OpportunityAssignee")
+  changedOpportunityHistories OpportunityStageHistory[] @relation("OpportunityHistoryChanger")
+  createdTasks    Task[]     @relation("TaskCreator")
+  assignedTasks   Task[]     @relation("TaskAssignee")
+}
+
+model Customer {
+  id            Int       @id @default(autoincrement())
+  name          String
+  company       String?
+  phone         String
+  email         String?
+  address       String?
+  source        CustomerSource
+  tags          String
+  status        CustomerStatus @default(ACTIVE)
+  level         Int       @default(1)
+  remark        String?
+  assignedTo    Int?
+  assignee      User?     @relation("CustomerAssignee", fields: [assignedTo], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  createdBy     Int?
+  creator       User?     @relation("CustomerCreator", fields: [createdBy], references: [id])
+  mergedFrom    Int?
+  isMerged      Boolean   @default(false)
+
+  leads         Lead[]
+  followUps     FollowUp[]
+  opportunities Opportunity[]
+  tasks         Task[]
+}
+
+model Lead {
+  id            Int       @id @default(autoincrement())
+  name          String
+  company       String?
+  phone         String
+  email         String?
+  source        CustomerSource
+  tags          String
+  status        LeadStatus @default(NEW)
+  remark        String?
+  assignedTo    Int?
+  assignee      User?     @relation("LeadAssignee", fields: [assignedTo], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  createdBy     Int?
+  creator       User?     @relation("LeadCreator", fields: [createdBy], references: [id])
+  convertedCustomerId Int?
+  convertedCustomer Customer? @relation(fields: [convertedCustomerId], references: [id])
+
+  followUps     FollowUp[]
+}
+
+model FollowUp {
+  id            Int       @id @default(autoincrement())
+  customerId    Int?
+  customer      Customer? @relation(fields: [customerId], references: [id])
+  leadId        Int?
+  lead          Lead?     @relation(fields: [leadId], references: [id])
+  type          FollowUpType
+  content       String
+  result        String?
+  attachmentUrl String?
+  followUpAt    DateTime
+  createdBy     Int?
+  creator       User?     @relation("FollowUpCreator", fields: [createdBy], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Opportunity {
+  id            Int       @id @default(autoincrement())
+  customerId    Int
+  customer      Customer  @relation(fields: [customerId], references: [id])
+  name          String
+  amount        Decimal   @default(0)
+  stage         OpportunityStage @default(INITIAL_CONTACT)
+  expectedCloseDate DateTime?
+  probability   Int       @default(0)
+  remark        String?
+  createdBy     Int?
+  creator       User?     @relation("OpportunityCreator", fields: [createdBy], references: [id])
+  assignedTo    Int?
+  assignee      User?     @relation("OpportunityAssignee", fields: [assignedTo], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  stageHistories OpportunityStageHistory[]
+}
+
+model OpportunityStageHistory {
+  id            Int       @id @default(autoincrement())
+  opportunityId Int
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id])
+  fromStage     OpportunityStage?
+  toStage       OpportunityStage
+  changedBy     Int?
+  changer       User?     @relation("OpportunityHistoryChanger", fields: [changedBy], references: [id])
+  remark        String?
+  createdAt     DateTime  @default(now())
+}
+
+model Task {
+  id            Int       @id @default(autoincrement())
+  title         String
+  description   String?
+  customerId    Int?
+  customer      Customer? @relation(fields: [customerId], references: [id])
+  type          String
+  status        TaskStatus @default(PENDING)
+  priority      TaskPriority @default(MEDIUM)
+  dueDate       DateTime
+  remindAt      DateTime?
+  completedAt   DateTime?
+  createdBy     Int?
+  creator       User?     @relation("TaskCreator", fields: [createdBy], references: [id])
+  assignedTo    Int?
+  assignee      User?     @relation("TaskAssignee", fields: [assignedTo], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
